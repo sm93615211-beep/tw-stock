@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台股營收與財報成長紀錄</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--up:#ec4647;--down:#257de0;--hover:#f1f1f1}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--up:#eb6263;--down:#338ced;--hover:#262626}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 "Microsoft JhengHei UI","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 64px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 12px}h3{font-size:15px;margin:0}
+.sub{color:var(--ink2);margin:0;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 12px}
+input,select,button{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:7px 12px}
+input[type=search]{width:230px}button{cursor:pointer}button:hover{background:var(--hover)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+.seg{display:inline-flex;border:1px solid var(--grid);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.card{background:var(--surface);border:1px solid var(--grid);border-radius:12px;padding:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;font-size:13px}th button{border:0;padding:0;background:none;font-weight:600}
+th.l,td.l{text-align:left}
+#list tbody tr{cursor:pointer}#list tbody tr:hover{background:var(--hover)}
+#list a{color:inherit;text-decoration:none;font-weight:600}#list a:hover{text-decoration:underline}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0}.links a{color:inherit}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--grid);border-radius:8px;padding:6px 10px}.chip i{width:12px;height:12px;border-radius:3px}.chip a{color:inherit}.chip button{border:0;padding:0 4px}
+.old{color:var(--ink2)}.tab[aria-pressed=true]{background:var(--ink);color:var(--surface)}.new{margin-left:8px;font-size:12px;border:1px solid currentColor;border-radius:6px;padding:0 5px}
+.tri{display:inline-block;width:1em;font-size:10px}.tri.u{color:var(--up)}.tri.d{color:var(--down)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}
+.tile b{display:block;font-size:24px;line-height:1.3}.tile span{color:var(--ink2);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.wide{grid-column:1/-1}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}main{padding:16px 12px 48px}}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink2);margin-top:2px;min-height:20px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.legend i.ln{height:2px;width:14px;vertical-align:middle}
+svg{display:block;width:100%;overflow:visible}svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+.hit{fill:transparent}.hit:focus{outline:none}g.p:hover .bar,g.p:focus-within .bar{opacity:.72}
+g.p .cross{stroke:var(--ink2);opacity:0}g.p:hover .cross,g.p:focus-within .cross{opacity:.5}
+#tip{position:fixed;pointer-events:none;z-index:9;background:var(--surface);border:1px solid var(--grid);border-radius:8px;box-shadow:0 4px 16px #0003;padding:8px 12px;font-size:13px;display:none;max-width:260px}
+#tip div{display:flex;gap:8px;align-items:center}#tip i{width:12px;height:3px;border-radius:2px;flex:none}#tip b{font-size:14px}#tip span,#tip p{color:var(--ink2);margin:0}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600}details .scroll{max-height:460px;overflow:auto;margin-top:8px}details th{position:sticky;top:0;background:var(--surface)}
+</style>
+</head>
+<body>
+<main id="app"></main><div id="tip" role="status"></div>
+<script src="網頁資料/index.js"></script>
+<script>
+'use strict';
+const D = window.__index, app = document.getElementById('app'), tip = document.getElementById('tip');
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props) k.startsWith('on') ? e[k] = props[k] : k in e && k !== 'list' ? e[k] = props[k] : e.setAttribute(k, props[k]);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined)); return e;
+}
+function s(tag, a = {}, ...kids) { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; }
+// 原始單位是千元
+const money = v => { if (v === null || v === undefined) return '－'; const a = Math.abs(v); return a >= 1e9 ? (v / 1e9).toLocaleString('zh-TW', { maximumFractionDigits: 2 }) + ' 兆' : a >= 1e5 ? (v / 1e5).toLocaleString('zh-TW', { maximumFractionDigits: a >= 1e7 ? 0 : a >= 1e6 ? 1 : 2 }) + ' 億' : (v / 10).toLocaleString('zh-TW', { maximumFractionDigits: 0 }) + ' 萬'; };
+const per = v => v === null || v === undefined ? '－' : (v > 0 ? '+' : '') + v.toLocaleString('zh-TW', { maximumFractionDigits: 1 }) + '%';
+const plainPer = v => v === null || v === undefined ? '－' : v.toLocaleString('zh-TW', { maximumFractionDigits: 1 }) + '%';
+const yuan = v => v === null || v === undefined ? '－' : v.toFixed(2) + ' 元';
+const mName = k => k ? Math.floor(k / 100) + '/' + String(k % 100).padStart(2, '0') : '－';
+const qName = k => k ? Math.floor(k / 100) + ' 第' + k % 100 + '季' : '－';
+const growth = (a, b) => a === null || a === undefined || !(b > 0) ? null : (a / b - 1) * 100;
+const delta = v => h('span', {}, v === null || v === undefined ? '－' : [h('span', { className: 'tri ' + (v > 0 ? 'u' : 'd') }, v > 0 ? '▲' : v < 0 ? '▼' : ''), per(v)]);
+
+/* ---------- 圖表 ---------- */
+function ticks(lo, hi) {
+  const span = hi - lo || 1, raw = span / 4, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find(x => x * p >= raw) * p;
+  const out = []; for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step * .999; v += step) out.push(Math.abs(v) < step / 1e6 ? 0 : v); return out;
+}
+function showTip(ev, title, rows) {
+  tip.replaceChildren(h('p', {}, title), ...rows.map(r => h('div', {}, h('i', { style: 'background:' + r.color }), h('b', {}, r.text), h('span', {}, r.name))));
+  tip.style.display = 'block';
+  const b = ev.target.getBoundingClientRect(), x = ev.clientX ?? b.left + b.width / 2, y = ev.clientY ?? b.top;
+  tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + 'px';
+}
+const hideTip = () => tip.style.display = 'none';
+/* type: bar 單色長條、diverge 紅增藍減、stack 堆疊、line 折線；cap：成長率超過上限只畫到上限 */
+function chart({ title, unit = '', labels, short, series, fmt, axisFmt, type = 'bar', cap, wide, extra }) {
+  const box = h('div', { className: 'card' + (wide ? ' wide' : '') }), plot = h('div');
+  const legend = h('div', { className: 'legend' });
+  if (type === 'diverge') legend.append(h('span', {}, h('i', { style: 'background:var(--up)' }), '成長'), h('span', {}, h('i', { style: 'background:var(--down)' }), '衰退'));
+  else if (series.length > 1) series.forEach(x => legend.append(h('span', {}, h('i', { className: type === 'line' ? 'ln' : '', style: 'background:' + x.color }), x.name)));
+  else if (unit) legend.append(unit);
+  box.append(h('h3', {}, title), legend, plot);
+  const flat = series.flatMap(x => x.v).filter(v => v !== null && v !== undefined);
+  if (!flat.length) { plot.append(h('p', { className: 'sub' }, '這家公司沒有這項資料')); return box; }
+  const lim = v => cap ? Math.max(-cap, Math.min(cap, v)) : v;
+  let vals = flat.map(lim);
+  if (type === 'stack') vals = labels.map((_, i) => series.reduce((a, x) => a + Math.max(0, x.v[i] || 0), 0)).concat(labels.map((_, i) => series.reduce((a, x) => a + Math.min(0, x.v[i] || 0), 0)));
+  const tk = ticks(Math.min(0, ...vals), Math.max(0, ...vals)), lo = tk[0], hi = tk.at(-1);
+  if (cap && cap !== 500 && flat.some(v => Math.abs(v) > cap)) legend.append(h('span', {}, `超過 ±${cap}% 的只畫到 ${cap}%，移到長條看實際數字`));
+  function draw() {
+    const W = Math.max(280, plot.clientWidth), H = 220, L = 62, B = 24, T = 10, n = labels.length, bw = (W - L) / n;
+    const y = v => T + (hi - v) / (hi - lo || 1) * (H - T - B), svg = s('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': title });
+    for (const t of tk) svg.append(s('line', { x1: L, x2: W, y1: y(t), y2: y(t), stroke: t === 0 ? 'var(--ink2)' : 'var(--grid)', 'stroke-width': 1 }), s('text', { x: L - 8, y: y(t) + 4, 'text-anchor': 'end' }, t === 0 ? '0' : fmt === yuan ? t.toLocaleString('zh-TW') : (axisFmt || fmt)(t)));
+    const every = Math.ceil(n * 74 / (W - L)); // 標籤間隔，避免重疊
+    const w = Math.min(24, Math.max(1, bw - (bw > 5 ? 2 : bw > 2.5 ? 1 : .3)));
+    const bar = (x, v0, v1, color, round) => {
+      const a = y(v0), b = y(v1), up = b < a, hh = Math.abs(a - b), r = round ? Math.min(4, w / 2, hh) : 0, d = up ? 1 : -1;
+      return s('path', { class: 'bar', fill: color, d: `M${x},${a}V${b + d * r}Q${x},${b} ${x + r},${b}H${x + w - r}Q${x + w},${b} ${x + w},${b + d * r}V${a}Z` });
+    };
+    labels.forEach((lb, i) => {
+      const g = s('g', { class: 'p' }), cx = L + bw * (i + .5), x = cx - w / 2;
+      const rows = series.map(q => ({ name: q.name, color: type === 'diverge' ? (q.v[i] >= 0 ? 'var(--up)' : 'var(--down)') : q.color, text: fmt(q.v[i] ?? null) })).concat(extra ? extra(i) : []);
+      if (type === 'line') g.append(s('line', { class: 'cross', x1: cx, x2: cx, y1: T, y2: H - B }));
+      else if (type === 'stack') { let p = 0, m = 0; const last = series.findLastIndex(q => q.v[i] > 0); series.forEach((q, j) => { const v = q.v[i]; if (!v) return; if (v > 0) { const e = bar(x, p, p + v, q.color, j === last); if (p) e.setAttribute('transform', 'translate(0,-2)'); g.append(e); p += v; } else { g.append(bar(x, m, m + v, q.color, true)); m += v; } }); }
+      else { const v = series[0].v[i]; if (v) g.append(bar(x, 0, lim(v), rows[0].color, true)); }
+      const hit = s('rect', { class: 'hit', x: L + bw * i, y: T, width: bw, height: H - T - B, tabindex: i === n - 1 ? 0 : -1, role: 'img', 'aria-label': lb + ' ' + rows.map(r => r.name + ' ' + r.text).join('，') });
+      const show = e => showTip(e, lb, rows);
+      hit.addEventListener('pointermove', show); hit.addEventListener('focus', show); hit.addEventListener('pointerleave', hideTip); hit.addEventListener('blur', hideTip);
+      hit.addEventListener('keydown', e => { const to = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; const all = svg.querySelectorAll('.hit'); if (to && all[i + to]) { e.preventDefault(); all[i + to].focus(); } });
+      g.append(hit); svg.append(g);
+      if ((n - 1 - i) % every === 0) svg.append(s('text', { x: Math.min(cx, W - 22), y: H - 6, 'text-anchor': 'middle' }, short[i]));
+    });
+    if (type === 'line') for (const q of series) {
+      let d = '', pen = false, last = -1;
+      q.v.forEach((v, i) => { if (v === null || v === undefined) { pen = false; return; } d += (pen ? 'L' : 'M') + (L + bw * (i + .5)) + ',' + y(lim(v)); pen = true; last = i; });
+      svg.append(s('path', { d, fill: 'none', stroke: q.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'pointer-events': 'none' }));
+      if (last >= 0) svg.append(s('circle', { cx: L + bw * (last + .5), cy: y(lim(q.v[last])), r: 4, fill: q.color, stroke: 'var(--surface)', 'stroke-width': 2, 'pointer-events': 'none' }));
+    }
+    plot.replaceChildren(svg);
+  }
+  box.draw = draw; return box;
+}
+function spark(v) {
+  const W = 104, H = 26, mx = Math.max(1, ...v.map(x => x || 0)), svg = s('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, style: 'width:104px;display:inline-block;vertical-align:middle', 'aria-hidden': 'true' });
+  v.forEach((x, i) => { if (x > 0) { const hh = Math.max(1, x / mx * H); svg.append(s('rect', { x: i * 8, y: H - hh, width: 6, height: hh, rx: 1, fill: 'var(--s1)', opacity: i === v.length - 1 ? 1 : .45 })); } });
+  return svg;
+}
+const seg = (items, cur, pick) => h('span', { className: 'seg' }, items.map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(v === cur), onclick: () => pick(v) }, t)));
+
+/* ---------- 分類 ---------- */
+const CLS = {
+  rev: ['營收亮眼', '單月營收創 2013 年以來新高且年增 20% 以上；「接近最高」是達到歷史最高的 95% 以上'],
+  capex: ['資本支出大增', '近 4 季購買不動產、廠房及設備的金額創新高；「接近最高」是達到歷史最高的 90% 以上'],
+  gm: ['毛利率突出', '單季毛利率創新高、毛利率 20% 以上且月營收 1 億元以上；「接近最高」是和歷史最高相差 1 個百分點以內'],
+  tri: ['三項同時', '單月營收創新高、毛利率創新高或接近最高、單季營業利益也創新高'],
+  turn: ['本業轉盈', '去年同季營業利益為負，最近連續兩季為正'],
+  warn: ['警訊：賣得多賺得薄', '單月營收創新高，但單季毛利率比去年同季少 3 個百分點以上'],
+};
+const lvl = { h: '創新高', n: '接近最高' };
+const tagName = (k, v) => CLS[k][0].replace(/：.*/, '') + (lvl[v] ? '・' + lvl[v] : '');
+// 財務風險指標；門檻是常見的粗略標準
+const RISK = { debt: 70, current: 100 };
+const last4 = a => { const z = a.slice(-4); return z.length === 4 && z.every(v => v !== null) ? z.reduce((p, v) => p + v) : null; };
+function health(c, finance) {
+  const i = c.q.ta.findLastIndex(v => v !== null), q = c.q, r = (a, b) => i < 0 || a[i] === null || !(b[i] > 0) ? null : a[i] / b[i] * 100;
+  const debt = r(q.tl, q.ta), current = r(q.ca, q.cl), ni = last4(q.ni.slice(0, i + 1)), cfo = last4(q.cfo.slice(0, i + 1)), flags = [];
+  if (!finance) {
+    if (debt > RISK.debt) flags.push(`負債比超過 ${RISK.debt}%`);
+    if (current !== null && current < RISK.current) flags.push(`流動比低於 ${RISK.current}%：一年內要還的錢比一年內能變現的資產多`);
+    if (ni > 0 && cfo !== null && cfo < 0) flags.push('近 4 季有獲利，但營業活動現金流是負的');
+    if (ni !== null && ni < 0) flags.push('近 4 季合計虧損');
+  }
+  return { debt, current, ni, cfo, flags };
+}
+const point = v => v === null || v === undefined ? '－' : (v > 0 ? '+' : '') + v.toFixed(1);
+
+/* ---------- 總表 ---------- */
+const st = { cls: '', lv: '', fresh: false, text: '', mk: '', ind: '', only: false, sort: 'r', dir: -1, show: 100 };
+const latest = D.months.at(-1);
+function home() {
+  document.title = '台股營收與財報成長紀錄';
+  const done = D.list.filter(x => x.m === latest).length;
+  const body = h('tbody'), count = h('p', { className: 'sub' }), more = h('button', { type: 'button', onclick: () => { st.show += 200; fill(); } }, '顯示更多');
+  // 欄位：[排序用欄位, 標題, 內容, 靠左]
+  const old = (cur, txt) => h('span', { className: cur ? '' : 'old' }, txt);
+  const C = {
+    c: ['c', '公司', x => [h('a', { href: '#' + x.c }, x.c + ' ' + x.n), h('span', { className: 'old' }, '　' + x.k)], 1], i: ['i', '產業', x => x.i, 1],
+    lv: ['lvs', '狀況', x => [lvl[x.t[st.cls]] || (x.w.includes(st.cls) ? '' : '持續'), x.w.includes(st.cls) ? h('span', { className: 'new' }, '新進榜') : ''], 1],
+    m: ['m', '營收月份', x => old(x.m === latest, mName(x.m))], r: ['r', '當月營收', x => money(x.r)], mm: ['mm', '月增率', x => delta(x.mm)], yy: ['yy', '年增率', x => delta(x.yy)], yt: ['yt', '今年累計年增率', x => delta(x.yt)],
+    s: [null, '近 13 個月營收', x => spark(x.s)], q: ['q', '財報', x => old(x.q === D.quarters.at(-1), qName(x.q))], ni: ['ni', '單季淨利', x => money(x.ni)], ny: ['ny', '淨利年增率', x => delta(x.ny)], e: ['e', '單季每股盈餘', x => yuan(x.e)],
+    rr: ['rr', '和先前最高比', x => plainPer(x.rr)], rp: ['rp', '先前最高月份', x => mName(x.rp)],
+    g: ['g', '單季毛利率', x => plainPer(x.g)], gx: ['gx', '先前最高', x => plainPer(x.gx)], gp: ['gp', '先前最高季', x => qName(x.gp)], gd: ['gd', '和先前最高差（百分點）', x => point(x.gd)], g4: ['g4', '去年同季毛利率', x => plainPer(x.g4)], gy: ['gy', '和去年同季差（百分點）', x => point(x.gy)],
+    x: ['x', '近 4 季資本支出', x => money(x.x)], xr: ['xr', '和先前最高比', x => plainPer(x.xr)], xp: ['xp', '先前最高（截至）', x => qName(x.xp)], xy: ['xy', '和前 4 季比', x => delta(x.xy)], xs: ['xs', '占營收', x => plainPer(x.xs)],
+    o: ['o', '單季營業利益', x => money(x.o)], o1: ['o1', '上一季', x => money(x.o1)], o4: ['o4', '去年同季', x => money(x.o4)], oy: ['oy', '營業利益年增率', x => delta(x.oy)],
+  };
+  const VIEW = { '': 'c i m r mm yy yt s q ni ny e', rev: 'c i lv m r rr rp yy yt s', capex: 'c i lv q x xr xp xy xs s', gm: 'c i lv q g gx gp gd g4 r yy', tri: 'c i lv m r yy q g gd o oy s', turn: 'c i lv q o o1 o4 m r yy s', warn: 'c i lv m r yy q g g4 gy o oy' };
+  const FIRST = { '': 'r', rev: 'r', capex: 'x', gm: 'r', tri: 'r', turn: 'o', warn: 'r' };
+  let cols;
+  const head = h('tr');
+  function fill() {
+    cols = VIEW[st.cls].split(' ').map(k => C[k]);
+    head.replaceChildren(...cols.map(([k, t, , l]) => h('th', { className: l ? 'l' : '', scope: 'col', 'aria-sort': st.sort === k ? (st.dir > 0 ? 'ascending' : 'descending') : 'none' }, k ? h('button', { type: 'button', onclick: () => { st.dir = st.sort === k ? -st.dir : 'c i lvs gy'.split(' ').includes(k) ? 1 : -1; st.sort = k; fill(); } }, t + (st.sort === k ? (st.dir > 0 ? ' ↑' : ' ↓') : '')) : t)));
+    const t = st.text.trim().toLowerCase();
+    const rows = D.list.filter(x => (!t || x.c.toLowerCase().startsWith(t) || x.n.toLowerCase().includes(t)) && (!st.mk || x.k === st.mk) && (!st.ind || x.i === st.ind) && (!st.only || x.m === latest) && (!st.cls || x.t[st.cls] && (!st.lv || x.t[st.cls] === st.lv) && (!st.fresh || x.w.includes(st.cls))));
+    for (const x of rows) x.lvs = x.t[st.cls] || '';
+    rows.sort((a, b) => { const p = a[st.sort], q = b[st.sort]; if (p === null || q === null) return (p === null) - (q === null); return (typeof p === 'string' ? p.localeCompare(q, 'zh-Hant') : p - q) * st.dir; });
+    body.replaceChildren(...rows.slice(0, st.show).map(x => h('tr', { onclick: () => location.hash = x.c },
+      cols.map(z => h('td', { className: z[3] ? 'l' : '' }, z[2](x))))));
+    drawTabs();
+    count.textContent = `符合 ${rows.length.toLocaleString()} 家，顯示 ${Math.min(st.show, rows.length).toLocaleString()} 家`;
+    more.style.display = rows.length > st.show ? '' : 'none';
+  }
+  const inds = [...new Set(D.list.map(x => x.i))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  const re = () => { st.show = 100; fill(); };
+  const tabs = h('div', { className: 'row' }), sub = h('div', { className: 'row', style: 'margin-top:0' });
+  const go = k => { st.cls = k; st.lv = ''; st.fresh = false; st.sort = FIRST[k]; st.dir = -1; re(); };
+  function drawTabs() {
+    const n = f => D.list.filter(f).length;
+    tabs.replaceChildren(...[['', '全部公司', D.list.length], ...Object.keys(CLS).map(k => [k, CLS[k][0], n(x => x.t[k])])].map(([k, t, c]) => h('button', { type: 'button', className: 'tab', 'aria-pressed': String(st.cls === k), onclick: () => go(k) }, t + ' ' + c.toLocaleString())));
+    const k = st.cls; sub.style.display = k ? '' : 'none'; if (!k) return;
+    sub.replaceChildren(D.list.some(x => x.t[k] === 'h') ? seg([['', '全部'], ['h', '創新高 ' + n(x => x.t[k] === 'h')], ['n', '接近最高 ' + n(x => x.t[k] === 'n')]], st.lv, v => { st.lv = v; re(); }) : '',
+      h('label', {}, h('input', { type: 'checkbox', checked: st.fresh, onchange: e => { st.fresh = e.target.checked; re(); } }), ' 只看新進榜 ' + n(x => x.w.includes(k)) + ' 家（和' + (['gm', 'capex', 'turn'].includes(k) ? '上一季' : '上個月') + '比）'), h('span', { className: 'sub' }, CLS[k][1]));
+  }
+  app.replaceChildren(h('h1', {}, '台股營收與財報成長紀錄'),
+    h('p', { className: 'sub' }, `上市、上櫃共 ${D.list.length.toLocaleString()} 家；${mName(latest)} 營收已公布 ${done.toLocaleString()} 家；最後更新 ${new Date(D.built).toLocaleString('zh-TW', { hour12: false })}`),
+    tabs, sub, h('div', { className: 'row' },
+      h('input', { type: 'search', placeholder: '輸入代號或名稱', 'aria-label': '輸入代號或名稱', value: st.text, oninput: e => { st.text = e.target.value; re(); } }),
+      h('select', { 'aria-label': '市場', onchange: e => { st.mk = e.target.value; re(); } }, [['', '上市＋上櫃'], ['上市', '上市'], ['上櫃', '上櫃']].map(([v, t]) => h('option', { value: v, selected: v === st.mk }, t))),
+      h('select', { 'aria-label': '產業', onchange: e => { st.ind = e.target.value; re(); } }, h('option', { value: '' }, '全部產業'), inds.map(v => h('option', { value: v, selected: v === st.ind }, v))),
+      h('label', {}, h('input', { type: 'checkbox', checked: st.only, onchange: e => { st.only = e.target.checked; re(); } }), ` 只看已公布 ${mName(latest)} 的公司`)),
+    h('div', { className: 'card scroll' }, h('table', { id: 'list' }, h('thead', {}, head), body)), h('div', { className: 'row' }, count, more));
+  fill();
+}
+
+/* ---------- 單一公司 ---------- */
+const view = { years: Number(store('years') ?? 5), unit: store('unit') || 'q', mode: store('mode') || 'v' };
+const loaded = {};
+const fetchOne = code => new Promise((ok, no) => {
+  if (loaded[code]) return ok(loaded[code]);
+  const e = h('script', { src: '網頁資料/c/' + code + '.js' });
+  e.onload = () => ok(loaded[code] = window.__company); e.onerror = no; document.head.append(e);
+});
+function company(code) {
+  if (loaded[code]) return detail(loaded[code]);
+  const sc = h('script', { src: '網頁資料/c/' + code + '.js' });
+  sc.onload = () => { loaded[code] = window.__company; if (location.hash.slice(1) === code) detail(loaded[code]); };
+  sc.onerror = () => app.replaceChildren(h('p', {}, '找不到這家公司：' + code), h('a', { href: '#' }, '回到總表'));
+  document.head.append(sc);
+}
+function detail(c) {
+  const x = D.list.find(v => v.c === c.code); document.title = c.code + ' ' + c.name + '｜營收與財報';
+  const set = (k, v) => { view[k] = v; store(k, v); detail(c); };
+  // 上市前沒有資料的期間不畫
+  const cut = (keys, arrays, n) => { let a = keys.findIndex((_, i) => arrays.some(z => z[i] !== null)); if (a < 0) a = 0; return Math.max(a, n ? keys.length - n : 0); };
+  const fz = x.i === '金融保險業', hz = health(c, fz);
+  const peers = D.list.filter(z => z.i === x.i && z.c !== x.c && z.r > 0 && x.r > 0).sort((a, b) => Math.abs(Math.log(a.r / x.r)) - Math.abs(Math.log(b.r / x.r))).slice(0, 3).map(z => z.c);
+  const m0 = cut(D.months, [c.mv], view.years * 12), mk = D.months.slice(m0).map(mName);
+  const yr = view.unit === 'y', keys = yr ? D.years : D.quarters, F = yr ? c.y : c.q;
+  const k0 = cut(keys, [F.rev, F.ni, F.ta], view.years * (yr ? 1 : 4)), names = keys.slice(k0).map(k => yr ? k + ' 年' : qName(k)), short = keys.slice(k0).map(k => yr ? String(k) : Math.floor(k / 100) + 'Q' + k % 100);
+  const lag = yr ? 1 : 4, word = yr ? '年度' : '單季', cutF = v => v.slice(k0), yoy = v => v.map((a, i) => i < lag ? null : growth(a, v[i - lag]));
+  const ratio = (a, b) => a.map((v, i) => v === null || !(b[i] > 0) ? null : v / b[i] * 100);
+  // 每股數字已換成目前股數基準；和當時公告不同、或是推算值時，在提示框說明
+  const was = k => i => F[k + '0'][i] !== null && F[k][i] !== null && Math.abs(F[k + '0'][i] - F[k][i]) >= 0.015 ? [{ name: '當時公告', color: 'var(--ink2)', text: yuan(F[k + '0'][i]) }] : [];
+  const extras = { eps: i => [...was('eps')(i), ...(!yr && c.q.epsF[i] === '1' ? [{ name: '官方沒有單季數字', color: 'transparent', text: '推算' }] : [])], bps: was('bps') };
+  const fin = (key, title, fmt = money, unit = '新臺幣') => view.mode === 'v'
+    ? chart({ title: word + title, unit, labels: names, short, fmt, extra: extras[key] && (i => extras[key](i + k0)), series: [{ name: title, color: 'var(--s1)', v: cutF(F[key]) }] })
+    : chart({ title: word + title + '年增率', labels: names, short, fmt: per, axisFmt: plainPer, type: 'diverge', cap: 200, series: [{ name: '年增率', v: cutF(yoy(F[key])) }] });
+  const has = k => F[k].some(v => v !== null);
+  const margins = [['毛利率', 'gp', 1], ['營業利益率', 'op', 2], ['淨利率', 'ni', 3]].filter(z => has(z[1])).map(([name, k, n]) => ({ name, color: `var(--s${n})`, v: cutF(ratio(F[k], F.rev)) }));
+  const qi = D.quarters.indexOf(x.q);
+  const tile = (t, v, d) => h('div', { className: 'card tile' }, h('span', {}, t), h('b', {}, v), d || null);
+  const charts = [], add = z => (charts.push(z), z);
+  const cash = (k, t) => add(chart({ title: word + t, unit: '新臺幣；負數代表現金流出', labels: names, short, fmt: money, series: [{ name: t, color: 'var(--s1)', v: cutF(F[k]) }] }));
+
+  const finCols = [['rev', '營收', money], ['gp', '毛利', money], ['op', '營業利益', money], ['ni', '淨利', money], ['eps', '每股盈餘', yuan], ['eps0', '每股盈餘（當時公告）', yuan], ['ta', '資產', money], ['tl', '負債', money], ['te', '權益', money], ['bps', '每股淨值', yuan], ['bps0', '每股淨值（當時公告）', yuan], ['cfo', '營業現金流', money], ['cfi', '投資現金流', money], ['cff', '籌資現金流', money], ['capex', '資本支出', money]];
+  const table = (hd, rows) => h('div', { className: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, hd.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, rows.map(r => h('tr', {}, r.map(t => h('td', {}, t)))))));
+  const csv = (name, hd, rows) => { const a = h('a', { download: `${c.code}_${c.name}_${name}.csv`, href: URL.createObjectURL(new Blob(['\ufeff' + [hd, ...rows].map(r => r.map(v => v ?? '').join(',')).join('\r\n')], { type: 'text/csv' })) }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  const mRows = D.months.map((k, i) => [mName(k), c.mv[i], c.my[i]]).slice(cut(D.months, [c.mv], 0)).reverse();
+  const fRows = keys.map((k, i) => [yr ? k : Math.floor(k / 100) + 'Q' + k % 100, ...finCols.map(z => F[z[0]][i])]).slice(cut(keys, [F.rev, F.ni, F.ta], 0)).reverse();
+
+  app.replaceChildren(h('a', { href: '#', style: 'color:inherit' }, '← 回到總表'),
+    h('h1', { style: 'margin-top:12px' }, c.code + ' ' + c.name), h('p', { className: 'sub' }, `${c.full}｜${x.k}｜${x.i}`),
+    h('p', { className: 'links' }, peers.length ? h('a', { href: '#vs=' + [x.c, ...peers].join(',') }, '和同業比較') : '',
+      c.rep ? h('a', { target: '_blank', rel: 'noopener', href: `https://mopsov.twse.com.tw/server-java/t164sb01?step=1&CO_ID=${c.code}&SYEAR=${Math.floor(c.rep[0] / 100)}&SSEASON=${c.rep[0] % 100}&REPORT_ID=${c.rep[1]}` }, `官方財報（${qName(c.rep[0])}）`) : '',
+      h('a', { target: '_blank', rel: 'noopener', href: `https://doc.twse.com.tw/server-java/t57sb01?step=1&colorchg=1&co_id=${c.code}&year=${Math.floor((c.rep ? c.rep[0] : D.quarters.at(-1)) / 100) - 1911}&seamon=&mtype=A` }, '財報原始檔（公開資訊觀測站）')),
+    h('div', { className: 'tiles' }, tile(mName(x.m) + ' 營收', money(x.r), delta(x.yy)), tile('今年累計營收年增率', per(x.yt)),
+      tile(qName(x.q) + ' 淨利', money(x.ni), delta(x.ny)), tile(qName(x.q) + ' 每股盈餘', yuan(x.e)), tile('每股淨值', yuan(qi >= 0 ? c.q.bps[qi] : null))),
+    Object.keys(x.t).length ? h('div', { className: 'row', style: 'margin:0 0 12px' }, Object.keys(CLS).filter(k => x.t[k]).map(k => h('span', { className: 'new', style: 'margin:0', title: CLS[k][1] }, tagName(k, x.t[k]) + (x.w.includes(k) ? '（新進榜）' : '')))) : '',
+    c.note ? h('p', { className: 'sub' }, `公司對 ${mName(x.m)} 營收的說明：${c.note}`) : '',
+    h('div', { className: 'row' }, seg([[3, '近 3 年'], [5, '近 5 年'], [10, '近 10 年'], [0, '全部']], view.years, v => set('years', v)), seg([['q', '財報看單季'], ['y', '財報看年度']], view.unit, v => set('unit', v)), seg([['v', '金額'], ['g', '年增率']], view.mode, v => set('mode', v))),
+    h('h2', {}, '每月營收'), h('div', { className: 'grid' },
+      add(chart({ title: '每月營收', unit: '新臺幣', labels: mk, short: mk, fmt: money, wide: 1, series: [{ name: '營收', color: 'var(--s1)', v: c.mv.slice(m0) }] })),
+      add(chart({ title: '每月營收年增率', labels: mk, short: mk, fmt: per, axisFmt: plainPer, type: 'diverge', cap: 200, wide: 1, series: [{ name: '和去年同月比', v: c.my.slice(m0) }] }))),
+    h('h2', {}, '損益表'), h('div', { className: 'grid' }, add(fin('rev', '營收')), add(fin('ni', '淨利')), has('gp') ? add(fin('gp', '毛利')) : '', has('op') ? add(fin('op', '營業利益')) : '', add(fin('eps', '每股盈餘', yuan, '元；歷史已換算成目前股數')),
+      add(chart({ title: word + '獲利比率', unit: margins.length === 1 ? margins[0].name : '', labels: names, short, fmt: plainPer, type: 'line', cap: 200, series: margins }))),
+    h('h2', {}, '資產負債表'), h('div', { className: 'grid' },
+      add(chart({ title: '資產＝負債＋權益', labels: names, short, fmt: money, type: 'stack', series: [{ name: '權益', color: 'var(--s1)', v: cutF(F.te) }, { name: '負債', color: 'var(--s2)', v: cutF(F.tl) }] })),
+      add(chart({ title: '每股淨值', unit: '元；歷史已換算成目前股數', labels: names, short, fmt: yuan, extra: i => extras.bps(i + k0), series: [{ name: '每股淨值', color: 'var(--s1)', v: cutF(F.bps) }] }))),
+    h('h2', {}, '現金流量表'), h('div', { className: 'grid' }, cash('cfo', '營業活動現金流'), cash('cfi', '投資活動現金流'), cash('cff', '籌資活動現金流'), add(fin('capex', '資本支出', money, '新臺幣；購買不動產、廠房及設備'))),
+    ...(fz ? [] : [h('h2', {}, '財務風險指標'), h('div', { className: 'card', style: 'margin-bottom:14px' }, hz.flags.length ? hz.flags.map(z => h('p', { style: 'margin:2px 0' }, '⚠ ' + z)) : h('p', { style: 'margin:0' }, '沒有觸發下列提醒'), h('p', { className: 'sub', style: 'margin-top:6px' }, `提醒條件：負債比超過 ${RISK.debt}%、流動比低於 ${RISK.current}%、近 4 季賺錢但營業現金流為負、近 4 季合計虧損。這是粗略標準，營建、通路、公用事業等行業本來就可能超過，請和同業一起看。`)),
+      h('div', { className: 'grid' }, add(chart({ title: '負債比', unit: '負債占資產', labels: names, short, fmt: plainPer, series: [{ name: '負債比', color: 'var(--s1)', v: cutF(ratio(F.tl, F.ta)) }] })),
+        add(chart({ title: '流動比', unit: '流動資產占流動負債；超過 500% 的只畫到 500%', labels: names, short, fmt: plainPer, cap: 500, series: [{ name: '流動比', color: 'var(--s1)', v: cutF(ratio(F.ca, F.cl)) }] })))]),
+    h('h2', {}, '數字表格'),
+    h('div', { className: 'card' }, h('details', {}, h('summary', {}, '每月營收'), h('div', { className: 'row' }, h('button', { type: 'button', onclick: () => csv('每月營收', ['月份', '營收(千元)', '年增率(%)'], mRows) }, '下載 CSV')), table(['月份', '營收', '年增率'], mRows.map(r => [r[0], money(r[1]), per(r[2])]))),
+      h('details', {}, h('summary', {}, word + '財報'), h('div', { className: 'row' }, h('button', { type: 'button', onclick: () => csv(word + '財報', ['期間', ...finCols.map(z => z[1] + (z[2] === yuan ? '(元)' : '(千元)'))], fRows) }, '下載 CSV')), table(['期間', ...finCols.map(z => z[1])], fRows.map(r => [r[0], ...finCols.map((z, i) => z[2](r[i + 1]))])))),
+    h('p', { className: 'sub', style: 'margin-top:16px' }, '資料來源：公開資訊觀測站。財報單季數字＝本季累計減上季累計；淨利為歸屬母公司業主；每股盈餘與每股淨值的歷史數字已依股票分割、股票股利換算成目前股數，移到長條可看當時公告的數字；第 4 季官方沒有單季每股盈餘，由全年數字推算；去年同期為虧損或零時不計算年增率。'));
+  charts.forEach(z => z.draw?.()); redraw = () => charts.forEach(z => z.draw?.());
+}
+/* ---------- 同業比較 ---------- */
+async function compare(codes) {
+  codes = [...new Set(codes)].filter(k => D.list.some(z => z.c === k)).slice(0, 4);
+  const here = location.hash;
+  let cs; try { cs = await Promise.all(codes.map(fetchOne)); } catch { app.replaceChildren(h('p', {}, '資料讀取失敗，請重新整理')); return; }
+  if (location.hash !== here) return;
+  document.title = '同業比較｜台股營收與財報';
+  const xs = codes.map(k => D.list.find(z => z.c === k)), go = a => { location.hash = 'vs=' + a.join(','); };
+  const set = (k, v) => { view[k] = v; store(k, v); compare(codes); }, charts = [], add = z => (charts.push(z), z);
+  const nq = (view.years || 99) * 4, nm = (view.years || 99) * 12, ks = D.quarters.slice(-nq), ms = D.months.slice(-nm);
+  const line = (title, unit, keys, short, f, o = {}) => add(chart({ title, unit, labels: keys, short, fmt: plainPer, type: 'line', ...o, series: cs.map((c, i) => ({ name: c.name, color: `var(--s${i + 1})`, v: f(c) })) }));
+  const pc = (c, a, b) => c.q[a].map((v, i) => v === null || !(c.q[b][i] > 0) ? null : v / c.q[b][i] * 100).slice(-nq);
+  // 近 12 個月營收合計，以期間起點為 100
+  const index = c => { const t = c.mv.map((_, i) => { const z = c.mv.slice(Math.max(0, i - 11), i + 1); return z.length === 12 && z.every(v => v !== null) ? z.reduce((p, v) => p + v) : null; }).slice(-nm), b = t.find(v => v > 0); return t.map(v => v === null || !b ? null : v / b * 100); };
+  const qs = ks.map(k => Math.floor(k / 100) + 'Q' + k % 100), H = cs.map((c, i) => health(c, xs[i].i === '金融保險業'));
+  const lastOf = a => { const i = a.findLastIndex(v => v !== null); return i < 0 ? null : a[i]; };
+  const rows = [['產業', i => xs[i].i], ['當月營收', i => money(xs[i].r) + '（' + mName(xs[i].m) + '）'], ['營收年增率', i => delta(xs[i].yy)], ['今年累計營收年增率', i => delta(xs[i].yt)], ['單季毛利率', i => plainPer(xs[i].g)],
+    ['單季營業利益率', i => plainPer(lastOf(pc(cs[i], 'op', 'rev')))], ['單季淨利率', i => plainPer(lastOf(pc(cs[i], 'ni', 'rev')))], ['近 4 季每股盈餘', i => yuan(last4(cs[i].q.eps.slice(0, cs[i].q.eps.findLastIndex(v => v !== null) + 1)))],
+    ['負債比', i => plainPer(H[i].debt)], ['流動比', i => plainPer(H[i].current)], ['近 4 季營業現金流', i => money(H[i].cfo)], ['近 4 季資本支出', i => money(xs[i].x)]];
+  const box = h('input', { type: 'search', placeholder: '輸入代號或名稱加入', 'aria-label': '加入公司', list: 'all', onchange: e => { const t = e.target.value.trim(), z = D.list.find(v => v.c === t.split(' ')[0] || v.n === t); if (z && !codes.includes(z.c)) go([...codes, z.c]); } });
+  app.replaceChildren(h('a', { href: '#', style: 'color:inherit' }, '← 回到總表'), h('h1', { style: 'margin-top:12px' }, '同業比較'), h('p', { className: 'sub' }, '最多 4 家；這一頁的網址可以直接分享'),
+    h('div', { className: 'row' }, cs.map((c, i) => h('span', { className: 'chip' }, h('i', { style: `background:var(--s${i + 1})` }), h('a', { href: '#' + c.code }, c.code + ' ' + c.name), cs.length > 1 ? h('button', { type: 'button', 'aria-label': '移除 ' + c.name, onclick: () => go(codes.filter(k => k !== c.code)) }, '×') : '')), codes.length < 4 ? [box, h('datalist', { id: 'all' }, D.list.map(z => h('option', { value: z.c + ' ' + z.n })))] : ''),
+    h('div', { className: 'row' }, seg([[3, '近 3 年'], [5, '近 5 年'], [10, '近 10 年'], [0, '全部']], view.years, v => set('years', v))),
+    h('div', { className: 'card scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { className: 'l', scope: 'col' }, '最新數字'), cs.map(c => h('th', { scope: 'col' }, c.name)))), h('tbody', {}, rows.map(([t, f]) => h('tr', {}, h('th', { className: 'l', scope: 'row' }, t), cs.map((_, i) => h('td', {}, f(i)))))))),
+    h('h2', {}, '走勢'), h('div', { className: 'grid' },
+      h('div', { className: 'wide', style: 'display:contents' }, line('營收規模變化（近 12 個月合計，各公司起點＝100）', '', ms.map(mName), ms.map(mName), index, { wide: 1, fmt: v => v === null ? '－' : v.toLocaleString('zh-TW', { maximumFractionDigits: 0 }) })),
+      line('單季毛利率', '', ks.map(qName), qs, c => pc(c, 'gp', 'rev'), { cap: 200 }), line('單季營業利益率', '', ks.map(qName), qs, c => pc(c, 'op', 'rev'), { cap: 200 }),
+      line('單季淨利率', '', ks.map(qName), qs, c => pc(c, 'ni', 'rev'), { cap: 200 }), line('負債比', '', ks.map(qName), qs, c => pc(c, 'tl', 'ta'))));
+  redraw = () => charts.forEach(z => z.draw?.()); redraw();
+}
+let redraw = () => {}, timer;
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => redraw(), 150); });
+addEventListener('scroll', hideTip, { passive: true });
+function route() { hideTip(); redraw = () => {}; const c = decodeURIComponent(location.hash.slice(1)); c.startsWith('vs=') ? compare(c.slice(3).split(',')) : c ? company(c) : home(); scrollTo(0, 0); }
+addEventListener('hashchange', route);
+D ? route() : app.append('還沒有資料，請先執行「立即更新.bat」。');
+</script>
+</body>
+</html>
